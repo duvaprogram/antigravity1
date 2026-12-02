@@ -2503,14 +2503,21 @@ const IncomeStatementModule = {
     },
 
     deduplicateExternalSales(salesList) {
-        const seen = new Set();
+        const seen = new Map();
         const result = [];
         for (const item of (salesList || [])) {
             if (!item) continue;
             const fp = this.getRecordFingerprint(item);
-            if (!seen.has(fp)) {
-                seen.add(fp);
+            const kept = seen.get(fp);
+            if (!kept) {
+                seen.set(fp, item);
                 result.push(item);
+            } else {
+                // Si la copia de Supabase no trae los datos del archivo (columna aún no creada),
+                // se completan con los de la copia local
+                ['report_batch', 'report_file', 'uploaded_at'].forEach(k => {
+                    if (!kept[k] && item[k]) kept[k] = item[k];
+                });
             }
         }
         return result;
@@ -2651,107 +2658,135 @@ const IncomeStatementModule = {
         const listEl = document.getElementById('reportsManagerList');
         if (!listEl) return;
 
-        // Solo los reportes del período filtrado (ej. junio muestra solo lo de junio)
-        const sales = (this.externalSales || []).filter(s => {
+        // Un reporte = un archivo subido (report_batch). Los registros viejos sin ese dato
+        // se agrupan por nombre + mes.
+        const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+        const inPeriod = (s) => {
             const d = String(s.sale_date || '').split('T')[0];
             if (!d) return false;
             if (this.filters.dateFrom && d < this.filters.dateFrom) return false;
             if (this.filters.dateTo && d > this.filters.dateTo) return false;
             return true;
-        });
-        if (sales.length === 0) {
-            listEl.innerHTML = `
-                <div style="text-align: center; padding: 2rem 1rem; background: rgba(255,255,255,0.02); border: 1px dashed var(--border); border-radius: var(--radius-md);">
-                    <div style="font-size: 2rem; margin-bottom: 0.5rem;">📭</div>
-                    <div style="font-weight: 500; color: var(--text-muted);">No hay reportes subidos en el período seleccionado</div>
-                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Los reportes que subas (ej: Ecuador Hoko, Ecuador Domi, Colombia Domi, Venezuela Domi) aparecerán aquí en el mes al que pertenecen.</div>
-                </div>`;
-            return;
-        }
-
-        // Un reporte = nombre + mes
-        const groups = {};
-        sales.forEach(s => {
+        };
+        const groupMap = {};
+        (this.externalSales || []).forEach(s => {
             const name = s.country || 'Sin Nombre';
             const ym = String(s.sale_date || '').substring(0, 7);
-            const key = `${name}|${ym}`;
-            if (!groups[key]) {
-                groups[key] = { name, ym, count: 0, totalRevenue: 0 };
+            const key = s.report_batch ? `b:${s.report_batch}` : `n:${name}|${ym}`;
+            if (!groupMap[key]) {
+                groupMap[key] = { key, batch: s.report_batch || '', name, ym, file: '', uploadedAt: '', count: 0, totalRevenue: 0, inPeriod: false };
             }
-            groups[key].count++;
-            groups[key].totalRevenue += parseFloat(s.revenue || 0);
+            const g = groupMap[key];
+            g.count++;
+            g.totalRevenue += parseFloat(s.revenue || 0);
+            if (!g.file && s.report_file) g.file = s.report_file;
+            if (!g.uploadedAt && (s.uploaded_at || s.created_at)) g.uploadedAt = s.uploaded_at || s.created_at;
+            if (inPeriod(s)) g.inPeriod = true;
         });
+        const all = Object.values(groupMap).sort((a, b) =>
+            b.ym.localeCompare(a.ym) || a.name.localeCompare(b.name) || String(b.uploadedAt).localeCompare(String(a.uploadedAt)));
+        // Se guarda la lista para que los botones la referencien por posición (sin escapar nombres)
+        this._reportGroups = all;
+        const current = all.filter(g => g.inPeriod);
+        const others = all.filter(g => !g.inPeriod);
 
-        const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-        const reportKeys = Object.keys(groups).sort((a, b) => {
-            const ga = groups[a], gb = groups[b];
-            return gb.ym.localeCompare(ga.ym) || ga.name.localeCompare(gb.name);
-        });
-
-        listEl.innerHTML = reportKeys.map(key => {
-            const r = groups[key];
-            const name = r.name;
-            const flag = this.getCountryFlag(name);
+        const renderRow = (r) => {
+            const idx = all.indexOf(r);
+            const flag = this.getCountryFlag(r.name);
             const [yy, mm] = r.ym.split('-');
-            const dateRange = mm ? `${monthNames[parseInt(mm, 10) - 1]} ${yy}` : 'Sin fecha';
-            const escapedName = this.escapeHtml(name).replace(/'/g, "\\'");
-
+            const monthLabel = mm ? `${monthNames[parseInt(mm, 10) - 1]} ${yy}` : 'Sin fecha';
+            const uploaded = r.uploadedAt ? String(r.uploadedAt).replace('T', ' ').substring(0, 16) : '';
             return `
                 <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); gap: 1rem;">
                     <div style="display: flex; align-items: center; gap: 0.75rem; flex: 1; min-width: 0;">
                         <span style="font-size: 1.5rem; line-height: 1;">${flag}</span>
                         <div style="min-width: 0; flex: 1;">
                             <div style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                ${this.escapeHtml(name)}
+                                ${this.escapeHtml(r.name)}
                             </div>
+                            ${r.file ? `<div style="font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${this.escapeHtml(r.file)}">📎 ${this.escapeHtml(r.file)}</div>` : ''}
                             <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.2rem;">
+                                <span>📅 <strong>${monthLabel}</strong></span>
                                 <span>📄 <strong>${r.count}</strong> registros</span>
                                 <span>💵 Total: <strong style="color: var(--success);">$${r.totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>
-                                <span>📅 ${dateRange}</span>
+                                ${uploaded ? `<span>⬆️ Subido ${uploaded}</span>` : ''}
                             </div>
                         </div>
                     </div>
-                    <button type="button" class="btn btn-sm btn-danger-light" style="white-space: nowrap; font-size: 0.8rem; padding: 0.4rem 0.75rem;" onclick="IncomeStatementModule.deleteReportByName('${escapedName}', '${r.ym}')">
+                    <button type="button" class="btn btn-sm btn-danger-light" style="white-space: nowrap; font-size: 0.8rem; padding: 0.4rem 0.75rem;" onclick="IncomeStatementModule.deleteReportGroup(${idx})">
                         🗑️ Eliminar Reporte
                     </button>
                 </div>`;
-        }).join('');
+        };
+
+        let html = current.length > 0
+            ? current.map(renderRow).join('')
+            : `
+                <div style="text-align: center; padding: 2rem 1rem; background: rgba(255,255,255,0.02); border: 1px dashed var(--border); border-radius: var(--radius-md);">
+                    <div style="font-size: 2rem; margin-bottom: 0.5rem;">📭</div>
+                    <div style="font-weight: 500; color: var(--text-muted);">No hay reportes subidos en el período seleccionado</div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Cada reporte aparece en el mes que elegiste al subirlo.</div>
+                </div>`;
+
+        if (others.length > 0) {
+            html += `
+                <details style="margin-top: 0.75rem; border: 1px dashed var(--border); border-radius: var(--radius-md); padding: 0.6rem 0.85rem;">
+                    <summary style="cursor: pointer; font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">📂 Reportes en otros meses (${others.length}) — si no encuentras uno, búscalo aquí</summary>
+                    <div style="display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.75rem;">
+                        ${others.map(renderRow).join('')}
+                    </div>
+                </details>`;
+        }
+
+        listEl.innerHTML = html;
     },
 
-    async deleteReportByName(reportName, ym) {
-        // Solo se borra el reporte de ESE mes, nunca el mismo nombre en otros meses
-        const inMonth = (s) => s.country === reportName && (!ym || String(s.sale_date || '').startsWith(ym));
-        const recordsToDelete = (this.externalSales || []).filter(inMonth);
+    async deleteReportGroup(idx) {
+        const g = (this._reportGroups || [])[idx];
+        if (!g) return;
+        // Archivo subido: solo sus registros. Registros viejos sin archivo: ese nombre en ese mes.
+        const belongs = g.batch
+            ? (s) => s.report_batch === g.batch
+            : (s) => !s.report_batch && s.country === g.name && String(s.sale_date || '').startsWith(g.ym);
+        const recordsToDelete = (this.externalSales || []).filter(belongs);
         const count = recordsToDelete.length;
-        const label = ym ? `"${reportName}" de ${ym}` : `"${reportName}"`;
+        const label = `"${g.name}" de ${g.ym || 'sin fecha'}${g.file ? ` (${g.file})` : ''}`;
         if (count === 0) {
             Utils.showToast(`No se encontraron registros para el reporte ${label}`, 'warning');
             return;
         }
 
-        if (!confirm(`⚠️ ¿Estás seguro de ELIMINAR el reporte ${label}?\nSe eliminarán permanentemente los ${count} registros de ese mes. Los otros meses no se tocan.`)) {
+        if (!confirm(`⚠️ ¿Estás seguro de ELIMINAR el reporte ${label}?\nSe eliminarán permanentemente sus ${count} registros. Los demás reportes no se tocan.`)) {
             return;
         }
 
         Utils.showToast(`Eliminando reporte ${label} (${count} registros)...`, 'info');
 
         // 1. Delete from memory immediately
-        this.externalSales = (this.externalSales || []).filter(s => !inMonth(s));
+        this.externalSales = (this.externalSales || []).filter(s => !belongs(s));
         this.saveExternalSalesToLocal();
 
-        // 2. Delete from Supabase: mismo nombre y solo dentro de ese mes
+        // 2. Delete from Supabase
         try {
-            let query = supabaseClient
-                .from('external_sales')
-                .delete()
-                .eq('country', reportName);
-            if (ym) {
-                const [y, m] = ym.split('-').map(Number);
-                const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
-                query = query.gte('sale_date', `${ym}-01`).lt('sale_date', next);
+            let error = null;
+            if (g.batch) {
+                ({ error } = await supabaseClient.from('external_sales').delete().eq('report_batch', g.batch));
             }
-            const { error } = await query;
-            if (error) console.warn('Alerta Supabase al eliminar reporte por país:', error);
+            if (!g.batch || error) {
+                // Sin columna report_batch: mismo nombre, mismo mes y mismos productos
+                const [y, m] = (g.ym || '').split('-').map(Number);
+                let query = supabaseClient.from('external_sales').delete().eq('country', g.name);
+                if (y && m) {
+                    const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+                    query = query.gte('sale_date', `${g.ym}-01`).lt('sale_date', next);
+                }
+                if (g.batch) {
+                    const descs = [...new Set(recordsToDelete.map(s => s.description).filter(Boolean))];
+                    if (descs.length > 0) query = query.in('description', descs);
+                }
+                ({ error } = await query);
+            }
+            if (error) console.warn('Alerta Supabase al eliminar reporte:', error);
         } catch (err) {
             console.warn('Error al eliminar reporte de Supabase:', err);
         }
@@ -3627,6 +3662,15 @@ const IncomeStatementModule = {
         if (detailEl && detail) detailEl.textContent = detail;
     },
 
+    // Mes por defecto de un reporte importado: el de sus fechas, luego el del filtro, luego el actual
+    getDefaultImportMonth(records) {
+        if (records && /^\d{4}-\d{2}$/.test(records.dataMonth || '')) return records.dataMonth;
+        const fromFilter = (this.filters.dateFrom || '').substring(0, 7);
+        if (/^\d{4}-\d{2}$/.test(fromFilter)) return fromFilter;
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    },
+
     async handleExternalSalesFileUpload(e) {
         const file = e.target.files[0];
         if (!file) return;
@@ -3749,6 +3793,7 @@ const IncomeStatementModule = {
             let totalDeliveredGuides = 0;
             let totalReturnedGuides = 0;
             let rowsWithoutDate = 0;
+            const monthCounts = {};
             const totalDataRows = rows.length - startRowIndex;
             const progressStart = 40;
             const progressEnd = 90;
@@ -3790,6 +3835,7 @@ const IncomeStatementModule = {
                     }
                 }
                 if (!rowDate) rowsWithoutDate++;
+                else monthCounts[rowDate.substring(0, 7)] = (monthCounts[rowDate.substring(0, 7)] || 0) + 1;
 
                 const statusLower = status.toLowerCase();
                 const isReturned = statusLower.includes('devuelt') || statusLower.includes('devol') || statusLower.includes('cancel') || statusLower.includes('rechazad');
@@ -3890,7 +3936,12 @@ const IncomeStatementModule = {
                 return;
             }
 
+            // Mes que más se repite en las fechas del archivo (el mes "natural" del reporte)
+            const dataMonth = Object.keys(monthCounts).sort((a, b) => monthCounts[b] - monthCounts[a])[0] || '';
+
             recordsToInsert.rowsWithoutDate = rowsWithoutDate;
+            recordsToInsert.dataMonth = dataMonth;
+            recordsToInsert.fileName = file.name;
             recordsToInsert.totalScannedGuides = totalScannedGuides;
             recordsToInsert.totalDeliveredGuides = totalDeliveredGuides;
             recordsToInsert.totalReturnedGuides = totalReturnedGuides;
@@ -3903,13 +3954,9 @@ const IncomeStatementModule = {
             this.hideImportLoadingOverlay();
             this.pendingImportRecords = recordsToInsert;
 
-            // Mes del reporte: por defecto el mes que se está viendo en el filtro
+            // Mes del reporte: por defecto el mes de las fechas del archivo; si no tiene, el del filtro
             const monthInput = document.getElementById('importReportMonth');
-            if (monthInput) {
-                const now = new Date();
-                monthInput.value = (this.filters.dateFrom || '').substring(0, 7)
-                    || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-            }
+            if (monthInput) monthInput.value = this.getDefaultImportMonth(recordsToInsert);
 
             this.openImportPreviewModal(recordsToInsert, file.name);
             e.target.value = '';
@@ -4157,6 +4204,8 @@ const IncomeStatementModule = {
         remaining.totalScannedGuides = this.pendingImportRecords.totalScannedGuides;
         remaining.currency = this.pendingImportRecords.currency;
         remaining.trmRate = this.pendingImportRecords.trmRate;
+        remaining.dataMonth = this.pendingImportRecords.dataMonth;
+        remaining.fileName = this.pendingImportRecords.fileName;
 
         this.pendingImportRecords = remaining;
         this.openImportPreviewModal(remaining, document.getElementById('importReportCustomName')?.value);
@@ -4189,12 +4238,14 @@ const IncomeStatementModule = {
         }
         reportName = reportName.trim();
 
-        const reportMonth = document.getElementById('importReportMonth')?.value || '';
-        if (!/^\d{4}-\d{2}$/.test(reportMonth)) {
-            Utils.showToast('Elige el mes al que pertenece este reporte.', 'warning');
-            return;
-        }
+        // Si el campo no existe (página vieja en caché) o está vacío, se usa el mes del archivo
+        let reportMonth = document.getElementById('importReportMonth')?.value || '';
+        if (!/^\d{4}-\d{2}$/.test(reportMonth)) reportMonth = this.getDefaultImportMonth(this.pendingImportRecords);
         const reportDate = `${reportMonth}-01`;
+        // Cada archivo subido es un reporte propio, aunque comparta nombre y mes con otro
+        const reportBatch = this.generateUUID();
+        const reportFile = this.pendingImportRecords.fileName || '';
+        const uploadedAt = new Date().toISOString();
 
         const recordsToSave = [...this.pendingImportRecords];
         this.closeImportPreviewModal();
@@ -4221,7 +4272,10 @@ const IncomeStatementModule = {
                 delivered: parseInt(r.delivered) || 0,
                 returned: parseInt(r.returned) || 0,
                 delivered_units: parseInt(r.deliveredUnits) || parseInt(r.delivered) || 0,
-                returned_units: parseInt(r.returnedUnits) || parseInt(r.returned) || 0
+                returned_units: parseInt(r.returnedUnits) || parseInt(r.returned) || 0,
+                report_batch: reportBatch,
+                report_file: reportFile,
+                uploaded_at: uploadedAt
             }));
 
             this.updateImportProgress(30, 'Actualizando datos locales...');
@@ -4263,7 +4317,10 @@ const IncomeStatementModule = {
                     delivered: r.delivered,
                     returned: r.returned,
                     delivered_units: r.delivered_units,
-                    returned_units: r.returned_units
+                    returned_units: r.returned_units,
+                    report_batch: r.report_batch,
+                    report_file: r.report_file,
+                    uploaded_at: r.uploaded_at
                 }));
 
                 const batchSize = 50;
