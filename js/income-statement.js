@@ -2651,44 +2651,49 @@ const IncomeStatementModule = {
         const listEl = document.getElementById('reportsManagerList');
         if (!listEl) return;
 
-        const sales = this.externalSales || [];
+        // Solo los reportes del período filtrado (ej. junio muestra solo lo de junio)
+        const sales = (this.externalSales || []).filter(s => {
+            const d = String(s.sale_date || '').split('T')[0];
+            if (!d) return false;
+            if (this.filters.dateFrom && d < this.filters.dateFrom) return false;
+            if (this.filters.dateTo && d > this.filters.dateTo) return false;
+            return true;
+        });
         if (sales.length === 0) {
             listEl.innerHTML = `
                 <div style="text-align: center; padding: 2rem 1rem; background: rgba(255,255,255,0.02); border: 1px dashed var(--border); border-radius: var(--radius-md);">
                     <div style="font-size: 2rem; margin-bottom: 0.5rem;">📭</div>
-                    <div style="font-weight: 500; color: var(--text-muted);">No hay reportes subidos actualmente</div>
-                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Los reportes que subas (ej: Ecuador Hoko, Ecuador Domi, Colombia Domi, Venezuela Domi) aparecerán aquí.</div>
+                    <div style="font-weight: 500; color: var(--text-muted);">No hay reportes subidos en el período seleccionado</div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Los reportes que subas (ej: Ecuador Hoko, Ecuador Domi, Colombia Domi, Venezuela Domi) aparecerán aquí en el mes al que pertenecen.</div>
                 </div>`;
             return;
         }
 
-        // Group sales by country/report name
+        // Un reporte = nombre + mes
         const groups = {};
         sales.forEach(s => {
             const name = s.country || 'Sin Nombre';
-            if (!groups[name]) {
-                groups[name] = {
-                    name: name,
-                    count: 0,
-                    totalRevenue: 0,
-                    minDate: s.sale_date,
-                    maxDate: s.sale_date
-                };
+            const ym = String(s.sale_date || '').substring(0, 7);
+            const key = `${name}|${ym}`;
+            if (!groups[key]) {
+                groups[key] = { name, ym, count: 0, totalRevenue: 0 };
             }
-            groups[name].count++;
-            groups[name].totalRevenue += parseFloat(s.revenue || 0);
-            if (s.sale_date && s.sale_date < groups[name].minDate) groups[name].minDate = s.sale_date;
-            if (s.sale_date && s.sale_date > groups[name].maxDate) groups[name].maxDate = s.sale_date;
+            groups[key].count++;
+            groups[key].totalRevenue += parseFloat(s.revenue || 0);
         });
 
-        const reportNames = Object.keys(groups).sort();
+        const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+        const reportKeys = Object.keys(groups).sort((a, b) => {
+            const ga = groups[a], gb = groups[b];
+            return gb.ym.localeCompare(ga.ym) || ga.name.localeCompare(gb.name);
+        });
 
-        listEl.innerHTML = reportNames.map(name => {
-            const r = groups[name];
+        listEl.innerHTML = reportKeys.map(key => {
+            const r = groups[key];
+            const name = r.name;
             const flag = this.getCountryFlag(name);
-            const dateRange = (r.minDate && r.maxDate)
-                ? (r.minDate === r.maxDate ? r.minDate : `${r.minDate} al ${r.maxDate}`)
-                : 'Sin fecha';
+            const [yy, mm] = r.ym.split('-');
+            const dateRange = mm ? `${monthNames[parseInt(mm, 10) - 1]} ${yy}` : 'Sin fecha';
             const escapedName = this.escapeHtml(name).replace(/'/g, "\\'");
 
             return `
@@ -2706,43 +2711,52 @@ const IncomeStatementModule = {
                             </div>
                         </div>
                     </div>
-                    <button type="button" class="btn btn-sm btn-danger-light" style="white-space: nowrap; font-size: 0.8rem; padding: 0.4rem 0.75rem;" onclick="IncomeStatementModule.deleteReportByName('${escapedName}')">
+                    <button type="button" class="btn btn-sm btn-danger-light" style="white-space: nowrap; font-size: 0.8rem; padding: 0.4rem 0.75rem;" onclick="IncomeStatementModule.deleteReportByName('${escapedName}', '${r.ym}')">
                         🗑️ Eliminar Reporte
                     </button>
                 </div>`;
         }).join('');
     },
 
-    async deleteReportByName(reportName) {
-        const recordsToDelete = (this.externalSales || []).filter(s => s.country === reportName);
+    async deleteReportByName(reportName, ym) {
+        // Solo se borra el reporte de ESE mes, nunca el mismo nombre en otros meses
+        const inMonth = (s) => s.country === reportName && (!ym || String(s.sale_date || '').startsWith(ym));
+        const recordsToDelete = (this.externalSales || []).filter(inMonth);
         const count = recordsToDelete.length;
+        const label = ym ? `"${reportName}" de ${ym}` : `"${reportName}"`;
         if (count === 0) {
-            Utils.showToast(`No se encontraron registros para el reporte "${reportName}"`, 'warning');
+            Utils.showToast(`No se encontraron registros para el reporte ${label}`, 'warning');
             return;
         }
 
-        if (!confirm(`⚠️ ¿Estás seguro de ELIMINAR todo el reporte "${reportName}"?\nSe eliminarán permanentemente los ${count} registros asociados.`)) {
+        if (!confirm(`⚠️ ¿Estás seguro de ELIMINAR el reporte ${label}?\nSe eliminarán permanentemente los ${count} registros de ese mes. Los otros meses no se tocan.`)) {
             return;
         }
 
-        Utils.showToast(`Eliminando reporte "${reportName}" (${count} registros)...`, 'info');
+        Utils.showToast(`Eliminando reporte ${label} (${count} registros)...`, 'info');
 
         // 1. Delete from memory immediately
-        this.externalSales = (this.externalSales || []).filter(s => s.country !== reportName);
+        this.externalSales = (this.externalSales || []).filter(s => !inMonth(s));
         this.saveExternalSalesToLocal();
 
-        // 2. Delete from Supabase cleanly by country/report name
+        // 2. Delete from Supabase: mismo nombre y solo dentro de ese mes
         try {
-            const { error } = await supabaseClient
+            let query = supabaseClient
                 .from('external_sales')
                 .delete()
                 .eq('country', reportName);
+            if (ym) {
+                const [y, m] = ym.split('-').map(Number);
+                const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+                query = query.gte('sale_date', `${ym}-01`).lt('sale_date', next);
+            }
+            const { error } = await query;
             if (error) console.warn('Alerta Supabase al eliminar reporte por país:', error);
         } catch (err) {
             console.warn('Error al eliminar reporte de Supabase:', err);
         }
 
-        Utils.showToast(`Se eliminó el reporte "${reportName}" (${count} registros)`, 'success');
+        Utils.showToast(`Se eliminó el reporte ${label} (${count} registros)`, 'success');
 
         // Re-render modal list and report UI
         this.renderReportsManagerModal();
@@ -3797,8 +3811,8 @@ const IncomeStatementModule = {
                 finalProductName = finalProductName.replace(/^[\d\s\t]+/, '').trim().replace(/\s+/g, ' ');
                 if (!finalProductName) finalProductName = stockId || 'Producto Externo';
 
-                // Un registro por producto Y por mes, para que cada venta caiga en su mes real
-                const groupKey = `${finalProductName.toLowerCase()}|${rowDate ? rowDate.substring(0, 7) : 'sin-fecha'}`;
+                // Un registro por producto: todo el reporte va al mes que elija el usuario al importar
+                const groupKey = finalProductName.toLowerCase();
 
                 if (!productGroupMap[groupKey]) {
                     productGroupMap[groupKey] = {
@@ -3888,10 +3902,16 @@ const IncomeStatementModule = {
 
             this.hideImportLoadingOverlay();
             this.pendingImportRecords = recordsToInsert;
-            this.openImportPreviewModal(recordsToInsert, file.name);
-            if (rowsWithoutDate > 0) {
-                Utils.showToast(`${rowsWithoutDate} filas no tenían fecha legible y se asignaron a ${this.filters.dateFrom || 'hoy'}. Revisa la columna de fecha del Excel.`, 'warning');
+
+            // Mes del reporte: por defecto el mes que se está viendo en el filtro
+            const monthInput = document.getElementById('importReportMonth');
+            if (monthInput) {
+                const now = new Date();
+                monthInput.value = (this.filters.dateFrom || '').substring(0, 7)
+                    || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
             }
+
+            this.openImportPreviewModal(recordsToInsert, file.name);
             e.target.value = '';
 
         } catch (error) {
@@ -4169,6 +4189,13 @@ const IncomeStatementModule = {
         }
         reportName = reportName.trim();
 
+        const reportMonth = document.getElementById('importReportMonth')?.value || '';
+        if (!/^\d{4}-\d{2}$/.test(reportMonth)) {
+            Utils.showToast('Elige el mes al que pertenece este reporte.', 'warning');
+            return;
+        }
+        const reportDate = `${reportMonth}-01`;
+
         const recordsToSave = [...this.pendingImportRecords];
         this.closeImportPreviewModal();
 
@@ -4185,7 +4212,7 @@ const IncomeStatementModule = {
             const preparedRecords = recordsToSave.map(r => ({
                 id: this.generateUUID(),
                 country: reportName || r.country || 'Ecuador Hoko',
-                sale_date: r.sale_date || this.filters.dateFrom || new Date().toISOString().split('T')[0],
+                sale_date: reportDate,
                 description: r.description || 'Producto Externo',
                 revenue: parseFloat(r.revenue) || 0,
                 product_cost: parseFloat(r.product_cost) || 0,
