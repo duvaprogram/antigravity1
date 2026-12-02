@@ -943,13 +943,14 @@ const IncomeStatementModule = {
 
             const localExtSales = this.loadExternalSalesFromLocal();
             // Normalizar registros locales heredados de Julio para Ecuador -> "Ecuador Hoko"
-            const normalizedLocal = (localExtSales || []).map(s => {
+            const normalizeLegacy = (s) => {
                 if ((s.sale_date || '').startsWith('2026-07') && s.country === 'Ecuador') {
                     return { ...s, country: 'Ecuador Hoko' };
                 }
                 return s;
-            });
-            const combinedExtSales = [...supabaseExtSales, ...normalizedLocal];
+            };
+            const normalizedLocal = (localExtSales || []).map(normalizeLegacy);
+            const combinedExtSales = [...supabaseExtSales.map(normalizeLegacy), ...normalizedLocal];
 
             this.externalSales = this.deduplicateExternalSales(combinedExtSales);
             this.saveExternalSalesToLocal();
@@ -2491,12 +2492,14 @@ const IncomeStatementModule = {
         if (!item) return '';
         const desc = String(item.description || item.product_name || '').trim().toLowerCase();
         const date = String(item.sale_date || '').split('T')[0];
+        // El nombre del reporte cuenta: dos reportes distintos del mismo mes no son duplicados
+        const rep = String(item.country || '').trim().toLowerCase();
         const rev = parseFloat(item.revenue || 0).toFixed(2);
         const cost = parseFloat(item.product_cost || 0).toFixed(2);
         const ship = parseFloat(item.shipping_cost || 0).toFixed(2);
         const del = parseInt(item.delivered || 0);
         const ret = parseInt(item.returned || 0);
-        return `${desc}|${date}|${rev}|${cost}|${ship}|${del}|${ret}`;
+        return `${rep}|${desc}|${date}|${rev}|${cost}|${ship}|${del}|${ret}`;
     },
 
     deduplicateExternalSales(salesList) {
@@ -4236,7 +4239,8 @@ const IncomeStatementModule = {
 
                 const batchSize = 50;
                 const totalBatches = Math.ceil(supabasePayload.length / batchSize);
-                
+                let failedRows = 0, lastDbError = '';
+
                 for (let b = 0, i = 0; b < supabasePayload.length; b += batchSize, i++) {
                     const pct = 70 + (i / totalBatches) * 25;
                     this.updateImportProgress(pct, `Sincronizando lote ${i + 1} de ${totalBatches}...`);
@@ -4245,14 +4249,23 @@ const IncomeStatementModule = {
                     const { error } = await supabaseClient.from('external_sales').insert(batch);
                     if (error) {
                         const batchNoId = batch.map(({ id, ...rest }) => rest);
-                        await supabaseClient.from('external_sales').insert(batchNoId);
+                        const { error: error2 } = await supabaseClient.from('external_sales').insert(batchNoId);
+                        if (error2) {
+                            failedRows += batch.length;
+                            lastDbError = error2.message || error.message || String(error2);
+                            console.error('❌ external_sales insert falló:', error, error2);
+                        }
                     }
                 }
-                
+
                 this.updateImportProgress(100, `¡Importación completada! ${preparedRecords.length} registros guardados.`);
                 await new Promise(r => setTimeout(r, 500));
                 this.hideImportLoadingOverlay();
-                Utils.showToast(`¡Importación completada! ${preparedRecords.length} registros guardados.`, 'success');
+                if (failedRows > 0) {
+                    Utils.showToast(`Solo se guardaron en este navegador: ${failedRows} de ${preparedRecords.length} registros NO llegaron a la base de datos (${lastDbError}).`, 'error');
+                } else {
+                    Utils.showToast(`¡Importación completada! ${preparedRecords.length} registros guardados.`, 'success');
+                }
             } catch (dbErr) {
                 console.warn('Nota: Guardado local activo. Supabase:', dbErr);
                 this.hideImportLoadingOverlay();
