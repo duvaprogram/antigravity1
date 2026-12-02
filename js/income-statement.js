@@ -3662,11 +3662,15 @@ const IncomeStatementModule = {
         if (detailEl && detail) detailEl.textContent = detail;
     },
 
-    // Mes por defecto de un reporte importado: el de sus fechas, luego el del filtro, luego el actual
+    // Mes por defecto de un reporte importado: el mes que se está viendo (el reporte pertenece
+    // al mes en que se sube). Solo si el filtro no es un mes único se usa el de las fechas del
+    // archivo, y si no hay, el actual.
     getDefaultImportMonth(records) {
+        const fromMonth = (this.filters.dateFrom || '').substring(0, 7);
+        const toMonth = (this.filters.dateTo || '').substring(0, 7);
+        if (/^\d{4}-\d{2}$/.test(fromMonth) && (!toMonth || toMonth === fromMonth)) return fromMonth;
         if (records && /^\d{4}-\d{2}$/.test(records.dataMonth || '')) return records.dataMonth;
-        const fromFilter = (this.filters.dateFrom || '').substring(0, 7);
-        if (/^\d{4}-\d{2}$/.test(fromFilter)) return fromFilter;
+        if (/^\d{4}-\d{2}$/.test(fromMonth)) return fromMonth;
         const now = new Date();
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     },
@@ -3760,6 +3764,26 @@ const IncomeStatementModule = {
                 importCurrency = 'MXN';
             } else if (fLower.includes('colombia') || fLower.includes('col') || fLower.includes('cop') || fLower.includes('effi')) {
                 importCurrency = 'COP';
+            }
+
+            // El nombre del archivo no dice el país (ej. "1796168748-guides.xlsx"): se mira el
+            // tamaño de los recaudos. Un pedido en USD o MXN no pasa de unos miles; en pesos
+            // colombianos son decenas o cientos de miles.
+            let currencyFromAmounts = false;
+            if (importCurrency === 'USD') {
+                const amounts = [];
+                for (let i = startRowIndex; i < rows.length && amounts.length < 200; i++) {
+                    const v = this.parseExcelNumber((rows[i] || [])[recaudoIdx]);
+                    if (v > 0) amounts.push(v);
+                }
+                if (amounts.length > 0) {
+                    amounts.sort((a, b) => a - b);
+                    const median = amounts[Math.floor(amounts.length / 2)];
+                    if (median >= 5000) {
+                        importCurrency = 'COP';
+                        currencyFromAmounts = true;
+                    }
+                }
             }
 
             const extCurrencyEl = document.getElementById('extImportCurrency');
@@ -3947,6 +3971,7 @@ const IncomeStatementModule = {
             recordsToInsert.totalReturnedGuides = totalReturnedGuides;
             recordsToInsert.currency = importCurrency;
             recordsToInsert.trmRate = trmRate;
+            recordsToInsert.currencyFromAmounts = currencyFromAmounts;
 
             this.updateImportProgress(100, `¡Listo! ${recordsToInsert.length} referencias agrupadas.`);
             await new Promise(r => setTimeout(r, 400)); // brief pause to show 100%
@@ -3959,6 +3984,9 @@ const IncomeStatementModule = {
             if (monthInput) monthInput.value = this.getDefaultImportMonth(recordsToInsert);
 
             this.openImportPreviewModal(recordsToInsert, file.name);
+            if (currencyFromAmounts) {
+                Utils.showToast('El archivo no dice el país; por el tamaño de los montos se tomó como pesos colombianos (COP). Revisa la moneda y la tasa en la vista previa.', 'info');
+            }
             e.target.value = '';
 
         } catch (error) {
@@ -4053,7 +4081,11 @@ const IncomeStatementModule = {
         if (nameInput) {
             let suggestedName = 'Ecuador Hoko';
             const fLower = (fileName || '').toLowerCase();
-            if (fLower.includes('colombia') || fLower.includes('col')) {
+            const isCOP = records.currency === 'COP';
+            const isMXN = records.currency === 'MXN';
+            if (isMXN) {
+                suggestedName = fLower.includes('domi') ? 'Mexico Domi' : 'Mexico Hoko';
+            } else if (fLower.includes('colombia') || fLower.includes('col') || isCOP) {
                 if (fLower.includes('hoko')) suggestedName = 'Colombia Hoko';
                 else if (fLower.includes('domi')) suggestedName = 'Colombia Domi';
                 else suggestedName = 'Colombia Effi';
