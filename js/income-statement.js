@@ -3630,7 +3630,9 @@ const IncomeStatementModule = {
             this.updateImportProgress(15, 'Decodificando hoja de cálculo...');
             await new Promise(r => setTimeout(r, 30));
 
-            const workbook = XLSX.read(data, { type: 'array' });
+            // raw:true evita que en un CSV la fecha "2026-10-01" se convierta a serial con
+            // desfase de zona horaria (quedaba como 30 de septiembre). Los .xlsx no cambian.
+            const workbook = XLSX.read(data, { type: 'array', raw: true });
             this.updateImportProgress(25, 'Identificando columnas y cabeceras...');
             await new Promise(r => setTimeout(r, 30));
             
