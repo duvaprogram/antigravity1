@@ -4242,20 +4242,31 @@ const IncomeStatementModule = {
                 const batchSize = 50;
                 const totalBatches = Math.ceil(supabasePayload.length / batchSize);
                 let failedRows = 0, lastDbError = '';
+                const missingColumns = new Set();
 
                 for (let b = 0, i = 0; b < supabasePayload.length; b += batchSize, i++) {
                     const pct = 70 + (i / totalBatches) * 25;
                     this.updateImportProgress(pct, `Sincronizando lote ${i + 1} de ${totalBatches}...`);
                     
                     const batch = supabasePayload.slice(b, b + batchSize);
-                    const { error } = await supabaseClient.from('external_sales').insert(batch);
+                    let { error } = await supabaseClient.from('external_sales').insert(batch);
                     if (error) {
-                        const batchNoId = batch.map(({ id, ...rest }) => rest);
-                        const { error: error2 } = await supabaseClient.from('external_sales').insert(batchNoId);
-                        if (error2) {
+                        let rows = batch.map(({ id, ...rest }) => rest);
+                        // Si a la tabla le falta una columna ("Could not find the 'X' column"),
+                        // se reintenta sin ella para no perder el resto del reporte.
+                        for (let attempt = 0; attempt < 4; attempt++) {
+                            const res = await supabaseClient.from('external_sales').insert(rows);
+                            error = res.error;
+                            if (!error) break;
+                            const missing = (error.message || '').match(/Could not find the '([^']+)' column/);
+                            if (!missing) break;
+                            missingColumns.add(missing[1]);
+                            rows = rows.map(r => { const c = { ...r }; delete c[missing[1]]; return c; });
+                        }
+                        if (error) {
                             failedRows += batch.length;
-                            lastDbError = error2.message || error.message || String(error2);
-                            console.error('❌ external_sales insert falló:', error, error2);
+                            lastDbError = error.message || String(error);
+                            console.error('❌ external_sales insert falló:', error);
                         }
                     }
                 }
@@ -4265,6 +4276,8 @@ const IncomeStatementModule = {
                 this.hideImportLoadingOverlay();
                 if (failedRows > 0) {
                     Utils.showToast(`Solo se guardaron en este navegador: ${failedRows} de ${preparedRecords.length} registros NO llegaron a la base de datos (${lastDbError}).`, 'error');
+                } else if (missingColumns.size > 0) {
+                    Utils.showToast(`Guardado, pero a la tabla external_sales le faltan columnas (${[...missingColumns].join(', ')}) y esos datos no se guardaron en la nube. Ejecuta supabase_external_sales_columns.sql en Supabase.`, 'warning');
                 } else {
                     Utils.showToast(`¡Importación completada! ${preparedRecords.length} registros guardados.`, 'success');
                 }
