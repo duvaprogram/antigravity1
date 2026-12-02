@@ -3685,7 +3685,8 @@ const IncomeStatementModule = {
                 if (fleteEntregaIdx !== -1) safeFleteEntregaIdx = fleteEntregaIdx;
                 if (fleteDevIdx !== -1) safeFleteDevIdx = fleteDevIdx;
 
-                const dIdx = headers.findIndex(h => h.includes('fecha de creación') || h.includes('fecha creacion') || h.includes('fecha'));
+                let dIdx = headers.findIndex(h => h.includes('fecha de creación') || h.includes('fecha de creacion') || h.includes('fecha creacion') || h.includes('fecha creación'));
+                if (dIdx === -1) dIdx = headers.findIndex(h => h.includes('fecha'));
                 if (dIdx !== -1) dateIdx = dIdx;
             }
 
@@ -3728,6 +3729,7 @@ const IncomeStatementModule = {
             let totalScannedGuides = 0;
             let totalDeliveredGuides = 0;
             let totalReturnedGuides = 0;
+            let rowsWithoutDate = 0;
             const totalDataRows = rows.length - startRowIndex;
             const progressStart = 40;
             const progressEnd = 90;
@@ -3759,17 +3761,16 @@ const IncomeStatementModule = {
                 const rawFleteEntrega = this.parseExcelNumber(row[safeFleteEntregaIdx]);
                 const rawFleteDevolucion = this.parseExcelNumber(row[safeFleteDevIdx]);
 
-                // Date detection
+                // Date detection (texto ISO, DD/MM/AAAA, DD-MM-AAAA, serial de Excel, etc.)
                 let rowDate = '';
-                if (dateIdx !== -1 && row[dateIdx]) {
-                    const rawD = String(row[dateIdx]).trim();
-                    if (/^\d{4}-\d{2}-\d{2}/.test(rawD)) {
-                        rowDate = rawD.substring(0, 10);
-                    } else if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(rawD)) {
-                        const parts = rawD.split('/');
-                        rowDate = `${parts[2]}-${String(parts[1]).padStart(2, '0')}-${String(parts[0]).padStart(2, '0')}`;
+                if (dateIdx !== -1 && row[dateIdx] !== '' && row[dateIdx] != null) {
+                    const rawD = row[dateIdx];
+                    const isSerial = typeof rawD === 'number' && rawD > 30000 && rawD < 80000;
+                    if (isSerial || typeof rawD !== 'number') {
+                        rowDate = this.parseDate(rawD) || '';
                     }
                 }
+                if (!rowDate) rowsWithoutDate++;
 
                 const statusLower = status.toLowerCase();
                 const isReturned = statusLower.includes('devuelt') || statusLower.includes('devol') || statusLower.includes('cancel') || statusLower.includes('rechazad');
@@ -3791,7 +3792,8 @@ const IncomeStatementModule = {
                 finalProductName = finalProductName.replace(/^[\d\s\t]+/, '').trim().replace(/\s+/g, ' ');
                 if (!finalProductName) finalProductName = stockId || 'Producto Externo';
 
-                const groupKey = finalProductName.toLowerCase();
+                // Un registro por producto Y por mes, para que cada venta caiga en su mes real
+                const groupKey = `${finalProductName.toLowerCase()}|${rowDate ? rowDate.substring(0, 7) : 'sin-fecha'}`;
 
                 if (!productGroupMap[groupKey]) {
                     productGroupMap[groupKey] = {
@@ -3869,6 +3871,7 @@ const IncomeStatementModule = {
                 return;
             }
 
+            recordsToInsert.rowsWithoutDate = rowsWithoutDate;
             recordsToInsert.totalScannedGuides = totalScannedGuides;
             recordsToInsert.totalDeliveredGuides = totalDeliveredGuides;
             recordsToInsert.totalReturnedGuides = totalReturnedGuides;
@@ -3881,6 +3884,9 @@ const IncomeStatementModule = {
             this.hideImportLoadingOverlay();
             this.pendingImportRecords = recordsToInsert;
             this.openImportPreviewModal(recordsToInsert, file.name);
+            if (rowsWithoutDate > 0) {
+                Utils.showToast(`${rowsWithoutDate} filas no tenían fecha legible y se asignaron a ${this.filters.dateFrom || 'hoy'}. Revisa la columna de fecha del Excel.`, 'warning');
+            }
             e.target.value = '';
 
         } catch (error) {
