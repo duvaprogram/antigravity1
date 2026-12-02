@@ -3662,14 +3662,12 @@ const IncomeStatementModule = {
         if (detailEl && detail) detailEl.textContent = detail;
     },
 
-    // Mes por defecto de un reporte importado: el mes que se está viendo (el reporte pertenece
-    // al mes en que se sube). Solo si el filtro no es un mes único se usa el de las fechas del
-    // archivo, y si no hay, el actual.
+    // Mes por defecto de un reporte importado: el mes al que corresponden sus guías (el que más
+    // se repite en "Fecha de creación"). Si el archivo no trae fechas, el del filtro, y si no, el
+    // actual. El usuario puede cambiarlo en la vista previa.
     getDefaultImportMonth(records) {
-        const fromMonth = (this.filters.dateFrom || '').substring(0, 7);
-        const toMonth = (this.filters.dateTo || '').substring(0, 7);
-        if (/^\d{4}-\d{2}$/.test(fromMonth) && (!toMonth || toMonth === fromMonth)) return fromMonth;
         if (records && /^\d{4}-\d{2}$/.test(records.dataMonth || '')) return records.dataMonth;
+        const fromMonth = (this.filters.dateFrom || '').substring(0, 7);
         if (/^\d{4}-\d{2}$/.test(fromMonth)) return fromMonth;
         const now = new Date();
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -4396,6 +4394,14 @@ const IncomeStatementModule = {
                     Utils.showToast(`Guardado, pero a la tabla external_sales le faltan columnas (${[...missingColumns].join(', ')}) y esos datos no se guardaron en la nube. Ejecuta supabase_external_sales_columns.sql en Supabase.`, 'warning');
                 } else {
                     Utils.showToast(`¡Importación completada! ${preparedRecords.length} registros guardados.`, 'success');
+                }
+                // Si quedó en otro mes, decirlo: si no, parece que el reporte no cargó
+                const outOfView = (this.filters.dateFrom && reportDate < this.filters.dateFrom)
+                    || (this.filters.dateTo && reportDate > this.filters.dateTo);
+                if (outOfView) {
+                    const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+                    const [yy, mm] = reportMonth.split('-');
+                    Utils.showToast(`El reporte "${reportName}" quedó en ${monthNames[parseInt(mm, 10) - 1]} ${yy}, que no es el período que estás viendo. Cambia el filtro a ese mes para verlo.`, 'info');
                 }
             } catch (dbErr) {
                 console.warn('Nota: Guardado local activo. Supabase:', dbErr);
