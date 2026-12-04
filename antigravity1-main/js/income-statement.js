@@ -881,6 +881,7 @@ const IncomeStatementModule = {
                         *,
                         cities!guides_city_id_fkey(name, country),
                         guide_statuses!guides_status_id_fkey(name),
+                        clients(full_name),
                         guide_items(*, products!guide_items_product_id_fkey(name, cost, price, sku))
                     `)
                     .order('created_at', { ascending: true })
@@ -1037,8 +1038,18 @@ const IncomeStatementModule = {
         return st.includes('cancel') || st.includes('anulad') || obs.includes('cancelad') || obs.includes('anulad');
     },
 
+    // Salida de mercancía / traslado de stock (cliente "Salida Mercancia",
+    // "Bodega Hoko ...", mensajero): guía con valor $0, no es una venta, así
+    // que no debe sumar costo de producto.
+    isSalidaMercancia(g) {
+        if (!g) return false;
+        if (parseFloat(g.total_amount || 0) > 0) return false;
+        const name = (g.clients?.full_name || g.client_name || '').toLowerCase();
+        return /salida|mercanc|bodega|mensajero/.test(name);
+    },
+
     isExcludedFromSales(g) {
-        return this.isDevolucion(g) || this.isCancelado(g);
+        return this.isDevolucion(g) || this.isCancelado(g) || this.isSalidaMercancia(g);
     },
 
     async getDeliveredStatusIds() {
@@ -1274,8 +1285,11 @@ const IncomeStatementModule = {
             }
 
             if (isExcluded) {
-                byCountry[country].returnedOrders++;
-                byCountry[country].returnedUnits += guideUnits;
+                // Las salidas de mercancía no son devoluciones: no se cuentan
+                if (!this.isSalidaMercancia(guide)) {
+                    byCountry[country].returnedOrders++;
+                    byCountry[country].returnedUnits += guideUnits;
+                }
             } else {
                 // Solo pedidos entregados/efectivos suman ventas y costo de producto
                 const revUSD = this.getGuideRevenueUSD(guide);
