@@ -157,9 +157,18 @@ const GuidesModule = {
         }
 
         // Filter by status
-        const filterStatusEl = document.getElementById('filterGuideStatus');
-        if (filterStatusEl) {
-            filterStatusEl.addEventListener('change', () => this.filterGuides());
+        const statusBtn = document.getElementById('filterGuideStatusBtn');
+        const statusMenu = document.getElementById('filterGuideStatusMenu');
+        if (statusBtn && statusMenu) {
+            statusBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                statusMenu.style.display = statusMenu.style.display === 'none' ? 'block' : 'none';
+            });
+            statusMenu.addEventListener('click', (e) => e.stopPropagation());
+            document.addEventListener('click', () => { statusMenu.style.display = 'none'; });
+            statusMenu.querySelectorAll('.guide-status-check').forEach(cb => {
+                cb.addEventListener('change', () => this.filterGuides());
+            });
         }
 
         // Filter by country
@@ -219,7 +228,7 @@ const GuidesModule = {
             btnClearFilters.addEventListener('click', () => {
                 this.setOriginFilter('');
                 if (searchGuidesEl) searchGuidesEl.value = '';
-                if (filterStatusEl) filterStatusEl.value = '';
+                document.querySelectorAll('.guide-status-check').forEach(cb => { cb.checked = false; });
                 if (filterCountryEl) filterCountryEl.value = '';
                 if (filterCityEl) filterCityEl.value = '';
                 if (filterPaymentEl) filterPaymentEl.value = '';
@@ -663,7 +672,9 @@ const GuidesModule = {
     async filterGuides() {
         const searchQuery = document.getElementById('searchGuides').value.toLowerCase();
         const originFilter = this.getOriginFilter();
-        const statusFilter = document.getElementById('filterGuideStatus').value;
+        const statusFilter = Array.from(document.querySelectorAll('.guide-status-check:checked')).map(cb => cb.value);
+        const statusLabel = document.getElementById('filterGuideStatusLabel');
+        if (statusLabel) statusLabel.textContent = statusFilter.length === 0 ? 'Todos los estados' : (statusFilter.length <= 2 ? statusFilter.join(', ') : statusFilter.length + ' estados');
         const countryFilter = document.getElementById('filterGuideCountry') ? document.getElementById('filterGuideCountry').value : '';
         const cityFilter = document.getElementById('filterGuideCity').value;
         const paymentFilter = document.getElementById('filterGuidePayment').value;
@@ -701,8 +712,8 @@ const GuidesModule = {
         }
 
         // Apply status filter
-        if (statusFilter) {
-            guides = guides.filter(g => g.status === statusFilter);
+        if (statusFilter.length > 0) {
+            guides = guides.filter(g => statusFilter.includes(g.status));
         }
 
         // Apply country filter
@@ -765,6 +776,29 @@ const GuidesModule = {
         }
 
         this.renderTable(guides);
+        this.renderTotals(guides);
+    },
+
+    renderTotals(guides) {
+        const bar = document.getElementById('guidesTotalsBar');
+        if (!bar) return;
+        let usd = 0, bs = 0, mxn = 0;
+        guides.forEach(g => {
+            if (g.city === 'Caracas') {
+                usd += parseFloat(g.amountUsd) || 0;
+                bs += parseFloat(g.paymentBs) || 0;
+            } else if (Utils.currencyForCity(g.city) === 'MXN') {
+                mxn += parseFloat(g.totalAmount) || 0;
+            } else {
+                usd += parseFloat(g.totalAmount) || 0;
+            }
+        });
+        const fmt = (n) => n.toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const item = (label, value, color) => `<div><div style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">${label}</div><div style="font-size: 1.15rem; font-weight: 700; color: ${color};">${value}</div></div>`;
+        bar.innerHTML = item('Guías', guides.length, 'var(--text-primary)') +
+            item('Total USD', '$' + fmt(usd), 'var(--success)') +
+            item('Total Bs', fmt(bs) + ' Bs', 'var(--info)') +
+            (mxn > 0 ? item('Total MXN', fmt(mxn) + ' MXN', 'var(--primary)') : '');
     },
 
     renderTable(guides) {
