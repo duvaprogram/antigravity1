@@ -8,9 +8,9 @@
     <meta name="description" content="Sistema de gestión de domicilios para Quito y Guayaquil">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="css/styles.css?v=3.6.1">
-    <link rel="stylesheet" href="css/hoko-inventory.css?v=3.6.1">
-    <link rel="stylesheet" href="css/mutual-tasks.css?v=3.6.1">
+    <link rel="stylesheet" href="css/styles.css?v=3.6.2">
+    <link rel="stylesheet" href="css/hoko-inventory.css?v=3.6.2">
+    <link rel="stylesheet" href="css/mutual-tasks.css?v=3.6.2">
     <!-- SheetJS for Excel file reading -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script>
@@ -118,7 +118,7 @@
                     <span class="logo-icon">📦</span>
                     <span class="logo-text" style="display: flex; align-items: baseline; gap: 6px;">
                         Domicilios
-                        <span style="font-size: 0.65rem; padding: 2px 6px; background: rgba(139, 92, 246, 0.15); color: #a78bfa; border-radius: 12px; font-weight: 600; letter-spacing: 0.5px; border: 1px solid rgba(139, 92, 246, 0.3);">v3.6.1</span>
+                        <span style="font-size: 0.65rem; padding: 2px 6px; background: rgba(139, 92, 246, 0.15); color: #a78bfa; border-radius: 12px; font-weight: 600; letter-spacing: 0.5px; border: 1px solid rgba(139, 92, 246, 0.3);">v3.6.2</span>
                     </span>
                 </div>
                 <button class="sidebar-toggle" id="sidebarToggle">
@@ -1107,16 +1107,20 @@
                         <option value="Medellin">Medellín</option>
                         <option value="Bogota">Bogotá</option>
                     </select>
-                    <select id="filterGuideStatus">
-                        <option value="">Todos los estados</option>
-                        <option value="Pendiente">Pendiente</option>
-                        <option value="En ruta">En ruta</option>
-                        <option value="Entregado">Entregado</option>
-                        <option value="Pagado">Pagado</option>
-                        <option value="Novedad">Novedad</option>
-                        <option value="Cancelado">Cancelado</option>
-                        <option value="Devolución">Devolución</option>
-                    </select>
+                    <div id="filterGuideStatusWrap" style="position: relative; display: inline-block;">
+                        <button type="button" class="btn btn-secondary" id="filterGuideStatusBtn" style="min-width: 170px; justify-content: space-between;">
+                            <span id="filterGuideStatusLabel">Todos los estados</span> ▾
+                        </button>
+                        <div id="filterGuideStatusMenu" style="display: none; position: absolute; top: 100%; left: 0; z-index: 1000; min-width: 190px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); padding: 0.5rem 0; margin-top: 4px;">
+                            <label style="display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; cursor: pointer;"><input type="checkbox" class="guide-status-check" value="Pendiente"> Pendiente</label>
+                            <label style="display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; cursor: pointer;"><input type="checkbox" class="guide-status-check" value="En ruta"> En ruta</label>
+                            <label style="display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; cursor: pointer;"><input type="checkbox" class="guide-status-check" value="Entregado"> Entregado</label>
+                            <label style="display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; cursor: pointer;"><input type="checkbox" class="guide-status-check" value="Pagado"> Pagado</label>
+                            <label style="display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; cursor: pointer;"><input type="checkbox" class="guide-status-check" value="Novedad"> Novedad</label>
+                            <label style="display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; cursor: pointer;"><input type="checkbox" class="guide-status-check" value="Cancelado"> Cancelado</label>
+                            <label style="display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 1rem; cursor: pointer;"><input type="checkbox" class="guide-status-check" value="Devolución"> Devolución</label>
+                        </div>
+                    </div>
                     <select id="filterGuidePayment">
                         <option value="">Todas las monedas</option>
                         <option value="USD">Divisa (USD)</option>
@@ -1141,6 +1145,8 @@
                         Limpiar
                     </button>
                 </div>
+
+                <div id="guidesTotalsBar" style="display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; margin-bottom: 1rem; padding: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);"></div>
 
                 <div class="guides-layout" id="guidesLayout">
                     <div class="guides-table-wrapper">
@@ -5998,7 +6004,7 @@
                     <div>
                         <h2 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
                             💳 Gastos Mensuales y Presupuestación
-                            <span style="font-size: 0.65rem; padding: 2px 6px; background: rgba(139, 92, 246, 0.15); color: #a78bfa; border-radius: 12px; font-weight: 600; letter-spacing: 0.5px; border: 1px solid rgba(139, 92, 246, 0.3);">v3.6.1</span>
+                            <span style="font-size: 0.65rem; padding: 2px 6px; background: rgba(139, 92, 246, 0.15); color: #a78bfa; border-radius: 12px; font-weight: 600; letter-spacing: 0.5px; border: 1px solid rgba(139, 92, 246, 0.3);">v3.6.2</span>
                         </h2>
                         <p style="margin: 0.2rem 0 0 0; font-size: 0.82rem; color: var(--text-muted);">
                             Planificación mensual estimada, registro de consumos y control de presupuesto independiente.
@@ -9243,38 +9249,38 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <!-- Supabase SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="js/supabase-config.js?v=3.6.1"></script>
-    <script src="js/utils.js?v=3.6.1"></script>
-    <script src="js/database.js?v=3.6.1"></script>
-    <script src="js/products.js?v=3.6.1"></script>
-    <script src="js/inventory.js?v=3.6.1"></script>
-    <script src="js/clients.js?v=3.6.1"></script>
-    <script src="js/guides.js?v=3.6.1"></script>
-    <script src="js/guides-reconcile.js?v=3.6.1"></script>
-    <script src="js/analytics.js?v=3.6.1"></script>
-    <script src="js/confirmation.js?v=3.6.1"></script>
-    <script src="js/purchases.js?v=3.6.1"></script>
-    <script src="js/freights.js?v=3.6.1"></script>
-    <script src="js/venezuela-fx.js?v=3.6.1"></script>
-    <script src="js/payments.js?v=3.6.1"></script>
-    <script src="js/monica-purchases.js?v=3.6.1"></script>
-    <script src="js/accounts.js?v=3.6.1"></script>
-    <script src="js/users.js?v=3.6.1"></script>
-    <script src="js/campaigns.js?v=3.6.1"></script>
-    <script src="js/meta-ads.js?v=3.6.1"></script>
-    <script src="js/calculator.js?v=3.6.1"></script>
+    <script src="js/supabase-config.js?v=3.6.2"></script>
+    <script src="js/utils.js?v=3.6.2"></script>
+    <script src="js/database.js?v=3.6.2"></script>
+    <script src="js/products.js?v=3.6.2"></script>
+    <script src="js/inventory.js?v=3.6.2"></script>
+    <script src="js/clients.js?v=3.6.2"></script>
+    <script src="js/guides.js?v=3.6.2"></script>
+    <script src="js/guides-reconcile.js?v=3.6.2"></script>
+    <script src="js/analytics.js?v=3.6.2"></script>
+    <script src="js/confirmation.js?v=3.6.2"></script>
+    <script src="js/purchases.js?v=3.6.2"></script>
+    <script src="js/freights.js?v=3.6.2"></script>
+    <script src="js/venezuela-fx.js?v=3.6.2"></script>
+    <script src="js/payments.js?v=3.6.2"></script>
+    <script src="js/monica-purchases.js?v=3.6.2"></script>
+    <script src="js/accounts.js?v=3.6.2"></script>
+    <script src="js/users.js?v=3.6.2"></script>
+    <script src="js/campaigns.js?v=3.6.2"></script>
+    <script src="js/meta-ads.js?v=3.6.2"></script>
+    <script src="js/calculator.js?v=3.6.2"></script>
     <script src="js/multimedia.js?v=2.8.8"></script>
-    <script src="js/finance.js?v=3.6.1"></script>
-    <script src="js/expenses.js?v=3.6.1"></script>
-    <script src="js/income-statement.js?v=3.6.1"></script>
-    <script src="js/materials-calculator.js?v=3.6.1"></script>
-    <script src="js/journal-data.js?v=3.6.1"></script>
-    <script src="js/journal.js?v=3.6.1"></script>
-    <script src="js/mutual-tasks.js?v=3.6.1"></script>
-    <script src="js/app.js?v=3.6.1"></script>
-    <script src="js/auth.js?v=3.6.1"></script>
+    <script src="js/finance.js?v=3.6.2"></script>
+    <script src="js/expenses.js?v=3.6.2"></script>
+    <script src="js/income-statement.js?v=3.6.2"></script>
+    <script src="js/materials-calculator.js?v=3.6.2"></script>
+    <script src="js/journal-data.js?v=3.6.2"></script>
+    <script src="js/journal.js?v=3.6.2"></script>
+    <script src="js/mutual-tasks.js?v=3.6.2"></script>
+    <script src="js/app.js?v=3.6.2"></script>
+    <script src="js/auth.js?v=3.6.2"></script>
     <!-- Módulo Inventario Hoko -->
-    <script src="js/hoko-inventory.js?v=3.6.1"></script>
+    <script src="js/hoko-inventory.js?v=3.6.2"></script>
     <script>
         // ---- Toggle entre Inventario Simple y Hoko ----
         function hokoSwitchView(view) {
