@@ -359,6 +359,7 @@
                         <option value="Quito">Quito</option>
                         <option value="Guayaquil">Guayaquil</option>
                         <option value="Caracas">Caracas</option>
+                        <option value="Maracaibo">Maracaibo</option>
                         <option value="Medellin">Medellín</option>
                         <option value="Bogota">Bogotá</option>
                         <option value="CDMX">🇲🇽 Ciudad de México (CDMX)</option>
@@ -663,6 +664,7 @@
                             <button class="city-tab" data-city="Quito">Quito</button>
                             <button class="city-tab" data-city="Guayaquil">Guayaquil</button>
                             <button class="city-tab" data-city="Caracas">Caracas</button>
+                            <button class="city-tab" data-city="Maracaibo">Maracaibo</button>
                             <button class="city-tab" data-city="Medellin">Medellín</button>
                             <button class="city-tab" data-city="Bogota">Bogotá</button>
                             <button class="city-tab" data-city="CDMX">CDMX</button>
@@ -1104,6 +1106,7 @@
                         <option value="Quito">Quito</option>
                         <option value="Guayaquil">Guayaquil</option>
                         <option value="Caracas">Caracas</option>
+                        <option value="Maracaibo">Maracaibo</option>
                         <option value="Medellin">Medellín</option>
                         <option value="Bogota">Bogotá</option>
                     </select>
@@ -1301,7 +1304,7 @@
                                 <option value="">Todos los Países / Orígenes</option>
                                 <option value="Colombia">🇨🇴 Colombia (Bogotá, Medellín, Hoko)</option>
                                 <option value="Ecuador">🇪🇨 Ecuador (Quito, Guayaquil)</option>
-                                <option value="Venezuela">🇻🇪 Venezuela (Caracas, Binance)</option>
+                                <option value="Venezuela">🇻🇪 Venezuela (Caracas, Maracaibo, Binance)</option>
                                 <option value="Mexico">🇲🇽 México (CDMX, Guadalajara, Monterrey)</option>
                                 <option value="Otro">🌐 Otros / Personalizados</option>
                             </select>
@@ -1741,6 +1744,13 @@
                                         <div class="bar caracas" id="analyticsCaracasBar" style="width: 0%"></div>
                                     </div>
                                     <span class="city-count" id="analyticsCaracasCount">0</span>
+                                </div>
+                                <div class="city-bar">
+                                    <span class="city-name">Maracaibo</span>
+                                    <div class="bar-container">
+                                        <div class="bar maracaibo" id="analyticsMaracaiboBar" style="width: 0%"></div>
+                                    </div>
+                                    <span class="city-count" id="analyticsMaracaiboCount">0</span>
                                 </div>
                                 <div class="city-bar">
                                     <span class="city-name">CDMX</span>
@@ -4553,7 +4563,7 @@
                                     <!-- City -->
                                     <div class="form-group">
                                         <label for="quickSaleCity">Ciudad / País</label>
-                                        <input type="text" id="quickSaleCity" class="form-control" placeholder="Ej: Bogotá, Caracas, Quito">
+                                        <input type="text" id="quickSaleCity" class="form-control" placeholder="Ej: Bogotá, Caracas, Maracaibo, Quito">
                                     </div>
 
                                     <!-- Notes -->
@@ -6930,6 +6940,7 @@
                             <option value="Quito">Quito</option>
                             <option value="Guayaquil">Guayaquil</option>
                             <option value="Caracas">Caracas</option>
+                            <option value="Maracaibo">Maracaibo</option>
                             <option value="Medellin">Medellín</option>
                             <option value="Bogota">Bogotá</option>
                             <option value="CDMX">CDMX (Ciudad de México)</option>
@@ -6989,6 +7000,7 @@
                             <option value="Quito">Quito</option>
                             <option value="Guayaquil">Guayaquil</option>
                             <option value="Caracas">Caracas</option>
+                            <option value="Maracaibo">Maracaibo</option>
                             <option value="Medellin">Medellín</option>
                             <option value="Bogota">Bogotá</option>
                             <option value="CDMX">CDMX (Ciudad de México)</option>
@@ -7107,10 +7119,10 @@
                     </div>
 
                     <div class="guide-section">
-                        <!-- Campos específicos para Caracas -->
+                        <!-- Campos específicos para Venezuela (Caracas / Maracaibo) -->
                         <div id="caracasFields"
                             style="display: none; background: var(--bg-secondary); padding: 1rem; border-radius: var(--radius-md); margin-bottom: 1rem;">
-                            <h4 style="margin-bottom: 0.5rem; color: var(--primary);">Datos para Caracas</h4>
+                            <h4 style="margin-bottom: 0.5rem; color: var(--primary);">Datos para Venezuela</h4>
                             <div class="form-grid">
                                 <div class="form-group">
                                     <label for="guideAmountUsd">Monto a cancelar ($ USD)</label>
@@ -7682,6 +7694,7 @@
                     <input type="file" id="reconcileFile" accept=".xlsx,.xls">
                     <select id="reconcileCity" title="Ciudad de las guías a comparar">
                         <option value="Caracas" selected>Caracas (Venezuela)</option>
+                        <option value="Maracaibo">Maracaibo (Venezuela)</option>
                     </select>
                 </div>
                 <div id="reconcileSheetRow" style="display: none; gap: 0.75rem; align-items: center; margin-bottom: 0.75rem;">
@@ -7712,6 +7725,7 @@
                         <option value="Quito">Quito</option>
                         <option value="Guayaquil">Guayaquil</option>
                         <option value="Caracas">Caracas</option>
+                        <option value="Maracaibo">Maracaibo</option>
                         <option value="Medellin">Medellín</option>
                         <option value="Bogota">Bogotá</option>
                         <option value="CDMX">CDMX</option>
@@ -8485,6 +8499,7 @@
                         <option value="Quito">Ecuador - Quito</option>
                         <option value="Guayaquil">Ecuador - Guayaquil</option>
                         <option value="Caracas">Venezuela - Caracas</option>
+                        <option value="Maracaibo">Venezuela - Maracaibo</option>
                         <option value="Medellin">Colombia - Medellín</option>
                         <option value="Bogota">Colombia - Bogotá</option>
                         <option value="CDMX">México - CDMX</option>

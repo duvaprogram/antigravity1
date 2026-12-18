@@ -2432,7 +2432,7 @@ const CampaignsModule = {
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
                             <div class="form-group">
                                 <label for="modalSaleCity">Ciudad / País</label>
-                                <input type="text" id="modalSaleCity" class="form-control" value="${existingSale ? (existingSale.city || '') : ''}" placeholder="Ej: Bogotá / Caracas">
+                                <input type="text" id="modalSaleCity" class="form-control" value="${existingSale ? (existingSale.city || '') : ''}" placeholder="Ej: Bogotá / Caracas / Maracaibo">
                             </div>
                             <div class="form-group">
                                 <label for="modalSaleDate">Fecha de Venta *</label>

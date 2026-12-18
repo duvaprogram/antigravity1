@@ -43,6 +43,7 @@
     --gradient-quito: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
     --gradient-guayaquil: linear-gradient(135deg, #d97706 0%, #b45309 100%);
     --gradient-caracas: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
+    --gradient-maracaibo: linear-gradient(135deg, #f97316 0%, #c2410c 100%);
     --gradient-mexico: linear-gradient(135deg, #10b981 0%, #047857 100%);
     --gradient-cdmx: linear-gradient(135deg, #10b981 0%, #059669 100%);
     --gradient-guadalajara: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
@@ -574,6 +575,10 @@ table {
     background: var(--gradient-caracas);
 }
 
+.bar.maracaibo {
+    background: var(--gradient-maracaibo);
+}
+
 .bar.cdmx {
     background: var(--gradient-cdmx);
 }
@@ -896,6 +901,11 @@ table {
 .city-badge.caracas {
     background: rgba(236, 72, 153, 0.1);
     color: #ec4899;
+}
+
+.city-badge.maracaibo {
+    background: rgba(249, 115, 22, 0.12);
+    color: #f97316;
 }
 
 .city-badge.cdmx,
@@ -2183,6 +2193,10 @@ form {
 
 .bar-container .bar.caracas {
     background: linear-gradient(135deg, #ec4899, #db2777);
+}
+
+.bar-container .bar.maracaibo {
+    background: linear-gradient(135deg, #f97316, #c2410c);
 }
 
 .city-bar .city-count {

@@ -784,7 +784,7 @@ const GuidesModule = {
         if (!bar) return;
         let usd = 0, bs = 0, mxn = 0;
         guides.forEach(g => {
-            if (g.city === 'Caracas') {
+            if (Utils.isVenezuelaCity(g.city)) {
                 usd += parseFloat(g.amountUsd) || 0;
                 bs += parseFloat(g.paymentBs) || 0;
             } else if (Utils.currencyForCity(g.city) === 'MXN') {
@@ -823,7 +823,7 @@ const GuidesModule = {
             const statusClass = Utils.getStatusClass(guide.status);
 
             let paymentInfo = Utils.formatCurrency(guide.totalAmount, Utils.currencyForCity(guide.city));
-            if (guide.city === 'Caracas') {
+            if (Utils.isVenezuelaCity(guide.city)) {
                 let details = [];
                 if (guide.amountUsd) details.push(`<span style="color: var(--success); font-weight: 500;">$${guide.amountUsd} USD</span>`);
                 if (guide.paymentBs) details.push(`<span style="color: var(--info); font-weight: 500;">${guide.paymentBs} Bs</span>`);
@@ -1178,7 +1178,7 @@ const GuidesModule = {
 
             // Show/Hide Caracas specific fields
             const caracasFields = document.getElementById('caracasFields');
-            if (client.city === 'Caracas') {
+            if (Utils.isVenezuelaCity(client.city)) {
                 caracasFields.style.display = 'block';
             } else {
                 caracasFields.style.display = 'none';
@@ -1374,7 +1374,7 @@ const GuidesModule = {
             }
 
             // Add Caracas fields if applicable
-            if (client.city === 'Caracas') {
+            if (Utils.isVenezuelaCity(client.city)) {
                 if (amountUsd) guideData.amountUsd = parseFloat(amountUsd);
                 if (paymentBs) guideData.paymentBs = parseFloat(paymentBs);
                 if (deliveryTime) guideData.deliveryTime = deliveryTime;
@@ -1542,10 +1542,10 @@ const GuidesModule = {
                 </div>
             ` : ''}
 
-            ${guide.city === 'Caracas' ? `
+            ${Utils.isVenezuelaCity(guide.city) ? `
                 <div class="guide-details-section">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
-                        <h3 style="margin: 0;">Datos Caracas</h3>
+                        <h3 style="margin: 0;">Datos ${guide.city}</h3>
                         <button type="button" class="btn btn-sm btn-secondary" onclick="GuidesModule.openEditVePaymentModal('${guide.id}')" style="white-space: nowrap;">✏️ Editar valor / moneda</button>
                     </div>
                     <div class="client-info">
@@ -2081,7 +2081,7 @@ const GuidesModule = {
         }
 
         // Caracas payment info
-        if (guide.city === 'Caracas') {
+        if (Utils.isVenezuelaCity(guide.city)) {
             yPos += 10;
             doc.setFont('helvetica', 'bold');
             doc.text('INFORMACION DE PAGO:', 20, yPos);
@@ -2105,7 +2105,7 @@ const GuidesModule = {
         // Footer
         doc.setFontSize(8);
         doc.setTextColor(128);
-        doc.text('Sistema de Domicilios - Quito, Guayaquil & Caracas', 105, 285, { align: 'center' });
+        doc.text('Sistema de Domicilios - Quito, Guayaquil, Caracas & Maracaibo', 105, 285, { align: 'center' });
 
         // Save PDF
         doc.save(`guia_${guide.guideNumber}.pdf`);

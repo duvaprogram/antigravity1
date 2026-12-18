@@ -42,6 +42,7 @@ const AnalyticsModule = {
                     { value: 'Quito', label: '🇪🇨 Ecuador - Quito' },
                     { value: 'Guayaquil', label: '🇪🇨 Ecuador - Guayaquil' },
                     { value: 'Caracas', label: '🇻🇪 Venezuela - Caracas' },
+                    { value: 'Maracaibo', label: '🇻🇪 Venezuela - Maracaibo' },
                     { value: 'Medellin', label: '🇨🇴 Colombia - Medellín' },
                     { value: 'Bogota', label: '🇨🇴 Colombia - Bogotá' },
                     { value: 'CDMX', label: '🇲🇽 México - CDMX' },
@@ -359,7 +360,7 @@ const AnalyticsModule = {
         const devolEl = document.getElementById('analyticsDevolucion');
         if (devolEl) devolEl.textContent = devoluciones;
 
-        // Total USD (from Caracas guides with amountUsd - EXCLUDE Devolución and Cancelado)
+        // Total USD (from Venezuela guides with amountUsd - EXCLUDE Devolución and Cancelado)
         const totalUsd = guides
             .filter(g => g.amountUsd && !this.isExcludedFromSales(g))
             .reduce((sum, g) => sum + (parseFloat(g.amountUsd) || 0), 0);
@@ -380,15 +381,17 @@ const AnalyticsModule = {
         const quitoCount = guides.filter(g => g.city === 'Quito').length;
         const guayaquilCount = guides.filter(g => g.city === 'Guayaquil').length;
         const caracasCount = guides.filter(g => g.city === 'Caracas').length;
+        const maracaiboCount = guides.filter(g => g.city === 'Maracaibo').length;
         const cdmxCount = guides.filter(g => g.city === 'CDMX').length;
         const guadalajaraCount = guides.filter(g => g.city === 'Guadalajara').length;
         const monterreyCount = guides.filter(g => g.city === 'Monterrey').length;
 
-        const maxCount = Math.max(quitoCount, guayaquilCount, caracasCount, cdmxCount, guadalajaraCount, monterreyCount, 1);
+        const maxCount = Math.max(quitoCount, guayaquilCount, caracasCount, maracaiboCount, cdmxCount, guadalajaraCount, monterreyCount, 1);
 
         const qCountEl = document.getElementById('analyticsQuitoCount');
         const gCountEl = document.getElementById('analyticsGuayaquilCount');
         const cCountEl = document.getElementById('analyticsCaracasCount');
+        const mCountEl = document.getElementById('analyticsMaracaiboCount');
         const cdmxCountEl = document.getElementById('analyticsCdmxCount');
         const guadalajaraCountEl = document.getElementById('analyticsGuadalajaraCount');
         const monterreyCountEl = document.getElementById('analyticsMonterreyCount');
@@ -396,6 +399,7 @@ const AnalyticsModule = {
         if (qCountEl) qCountEl.textContent = quitoCount;
         if (gCountEl) gCountEl.textContent = guayaquilCount;
         if (cCountEl) cCountEl.textContent = caracasCount;
+        if (mCountEl) mCountEl.textContent = maracaiboCount;
         if (cdmxCountEl) cdmxCountEl.textContent = cdmxCount;
         if (guadalajaraCountEl) guadalajaraCountEl.textContent = guadalajaraCount;
         if (monterreyCountEl) monterreyCountEl.textContent = monterreyCount;
@@ -403,6 +407,7 @@ const AnalyticsModule = {
         const qBarEl = document.getElementById('analyticsQuitoBar');
         const gBarEl = document.getElementById('analyticsGuayaquilBar');
         const cBarEl = document.getElementById('analyticsCaracasBar');
+        const mBarEl = document.getElementById('analyticsMaracaiboBar');
         const cdmxBarEl = document.getElementById('analyticsCdmxBar');
         const guadalajaraBarEl = document.getElementById('analyticsGuadalajaraBar');
         const monterreyBarEl = document.getElementById('analyticsMonterreyBar');
@@ -410,6 +415,7 @@ const AnalyticsModule = {
         if (qBarEl) qBarEl.style.width = `${(quitoCount / maxCount) * 100}%`;
         if (gBarEl) gBarEl.style.width = `${(guayaquilCount / maxCount) * 100}%`;
         if (cBarEl) cBarEl.style.width = `${(caracasCount / maxCount) * 100}%`;
+        if (mBarEl) mBarEl.style.width = `${(maracaiboCount / maxCount) * 100}%`;
         if (cdmxBarEl) cdmxBarEl.style.width = `${(cdmxCount / maxCount) * 100}%`;
         if (guadalajaraBarEl) guadalajaraBarEl.style.width = `${(guadalajaraCount / maxCount) * 100}%`;
         if (monterreyBarEl) monterreyBarEl.style.width = `${(monterreyCount / maxCount) * 100}%`;

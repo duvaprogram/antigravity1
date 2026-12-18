@@ -243,7 +243,7 @@ const PaymentsModule = {
             };
         }
 
-        // 3. Venezuela detection (Caracas, Binance, Venezuela, Bolivares, etc.)
+        // 3. Venezuela detection (Caracas, Maracaibo, Binance, Venezuela, Bolivares, etc.)
         if (
             combined.includes('caracas') ||
             combined.includes('maracaibo') ||

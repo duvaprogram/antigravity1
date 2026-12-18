@@ -38,6 +38,12 @@ const Utils = {
     MEXICO_CITIES: ['cdmx', 'ciudad de mexico', 'ciudad de méxico', 'guadalajara', 'monterrey', 'puebla', 'toluca', 'tijuana', 'leon', 'león', 'juarez', 'juárez', 'torreon', 'torreón', 'queretaro', 'querétaro', 'san luis potosi', 'san luis potosí', 'merida', 'mérida', 'mexicali', 'aguascalientes', 'cuernavaca', 'acapulco', 'tampico', 'chihuahua', 'morelia', 'veracruz', 'cancun', 'cancún', 'saltillo'],
 
     // Moneda en la que se cobra una guia segun su ciudad
+    // Ciudades de Venezuela: manejan pago en USD + Bs y campos de entrega
+    VENEZUELA_CITIES: ['Caracas', 'Maracaibo'],
+    isVenezuelaCity(city) {
+        return this.VENEZUELA_CITIES.includes((city || '').toString().trim());
+    },
+
     currencyForCity(city) {
         const c = (city || '').toString().toLowerCase().trim();
         if (c && this.MEXICO_CITIES.some(m => c.includes(m))) return 'MXN';
