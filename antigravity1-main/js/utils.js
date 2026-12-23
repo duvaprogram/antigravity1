@@ -18,6 +18,20 @@ const Utils = {
         return `GD${year}${month}${day}-${random}`;
     },
 
+    // Fecha local (YYYY-MM-DD) de un Date, sin pasar por UTC
+    toLocalDateStr(date = new Date()) {
+        const d = new Date(date);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+
+    // Convierte un dia elegido (YYYY-MM-DD) en timestamp ISO conservando la hora local actual.
+    // Asi el dia no se corre en zonas horarias como Venezuela (UTC-4) o Ecuador (UTC-5).
+    localDateToTimestamp(dateStr) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const now = new Date();
+        return new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds()).toISOString();
+    },
+
     // Format currency
     formatCurrency(amount, currency = 'USD') {
         if (currency === 'MXN') {

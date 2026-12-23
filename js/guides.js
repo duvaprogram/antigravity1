@@ -758,7 +758,7 @@ const GuidesModule = {
         // Apply date filter
         if (dateFromFilter || dateToFilter) {
             guides = guides.filter(g => {
-                const guideDate = new Date(g.createdAt).toISOString().split('T')[0];
+                const guideDate = Utils.toLocalDateStr(g.createdAt);
                 let isValid = true;
                 if (dateFromFilter && guideDate < dateFromFilter) isValid = false;
                 if (dateToFilter && guideDate > dateToFilter) isValid = false;
@@ -1363,9 +1363,7 @@ const GuidesModule = {
 
             // If a custom date is provided, use it (append current time to keep it valid for timestamp fields if needed)
             if (guideDate) {
-                const now = new Date();
-                const timeString = now.toISOString().split('T')[1]; // keep current UTC time part
-                guideData.createdAt = `${guideDate}T${timeString}`;
+                guideData.createdAt = Utils.localDateToTimestamp(guideDate);
             }
 
             // Add shipping cost if provided
